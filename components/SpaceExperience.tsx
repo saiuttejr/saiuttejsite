@@ -237,6 +237,9 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
     let lampY = window.innerHeight * 0.45;
     let lastClock = "";
     let lastTheme = "";
+    let lastPillBg = "";
+    let lastPillInk = "";
+    let lastNight: boolean | null = null;
     let themeMeta: HTMLMetaElement | null = null;
 
     const scene = createSpaceScene({
@@ -284,12 +287,21 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
       const night = t > NIGHT_PILL_AT;
       const pillBg = rgba(palette.pillBg);
       const pillInk = rgb(palette.pillInk);
-      bar.style.setProperty("--space-pill-bg", pillBg);
-      bar.style.setProperty("--space-pill-ink", pillInk);
-      clockEl.style.setProperty("--space-pill-bg", pillBg);
-      clockEl.style.setProperty("--space-pill-ink", pillInk);
-      bar.style.setProperty("--space-tog", night ? "#6ba3ff" : "#e03516");
-      bar.style.setProperty("--space-tog-ink", night ? "#090c14" : "#ffffff");
+      if (pillBg !== lastPillBg) {
+        bar.style.setProperty("--space-pill-bg", pillBg);
+        clockEl.style.setProperty("--space-pill-bg", pillBg);
+        lastPillBg = pillBg;
+      }
+      if (pillInk !== lastPillInk) {
+        bar.style.setProperty("--space-pill-ink", pillInk);
+        clockEl.style.setProperty("--space-pill-ink", pillInk);
+        lastPillInk = pillInk;
+      }
+      if (night !== lastNight) {
+        bar.style.setProperty("--space-tog", night ? "#6ba3ff" : "#e03516");
+        bar.style.setProperty("--space-tog-ink", night ? "#090c14" : "#ffffff");
+        lastNight = night;
+      }
       const lamp = lampAt(t);
       dark = lamp.dark;
       /* coarse steps: the wall is only restyled when the light visibly changes */
@@ -403,6 +415,8 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
       layoutWatch.disconnect();
       scene.destroy();
       for (const name of BAR_VARS) bar.style.removeProperty(name);
+      clockEl.style.removeProperty("--space-pill-bg");
+      clockEl.style.removeProperty("--space-pill-ink");
       host.style.removeProperty("--space-ground");
       html.style.removeProperty("background-color");
       syncThemeColor(html.dataset.room);

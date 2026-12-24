@@ -171,6 +171,10 @@
     outline: 2px solid var(--accent);
     outline-offset: 4px;
   }
+
+  main:focus {
+    outline: none;
+  }
 }
 
 @layer components {
@@ -356,6 +360,12 @@
     flex-direction: column;
     gap: 1.5rem;
     will-change: transform, opacity;
+    transform: translate3d(
+      calc(var(--cp, 0) * -110px),
+      calc(var(--cp, 0) * -24px),
+      0
+    );
+    opacity: max(0.12, calc(1 - var(--cp, 0) * 0.88));
   }
 
   .cover-kicker {
@@ -395,6 +405,13 @@
     align-items: center;
     justify-content: flex-end;
     will-change: transform, opacity;
+    transform: translate3d(
+        calc(var(--cp, 0) * 110px),
+        calc(var(--cp, 0) * -18px),
+        0
+      )
+      scale(calc(1 + var(--cp, 0) * 0.04));
+    opacity: max(0.12, calc(1 - var(--cp, 0) * 0.88));
   }
 
   .cover-photo-composition {
@@ -637,6 +654,21 @@
     background: var(--bg-wash);
     border-radius: 1.25rem;
     overflow: hidden;
+  }
+
+  .stage-content {
+    animation: stage-enter 220ms var(--ease-out) both;
+  }
+
+  @keyframes stage-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   .stage-canvas iframe,
@@ -1122,17 +1154,8 @@
   .space-tile--btn {
     padding: 0;
     border: 0;
-    cursor: pointer;
+    cursor: zoom-in;
     text-align: left;
-  }
-
-  .space-tile--btn img {
-    transition: transform 420ms var(--ease-out);
-  }
-
-  .space-tile--btn:hover img,
-  .space-tile--btn:focus-visible img {
-    transform: scale(1.03);
   }
 
   .space-tile-arrow {
@@ -1497,6 +1520,13 @@
     .open-meta-columns,
     .works-spread {
       grid-template-columns: 1fr;
+    }
+
+    .cover-type-wing,
+    .cover-photo-wing {
+      transform: none;
+      opacity: 1;
+      will-change: auto;
     }
 
     .cover-photo-wing {

@@ -19,8 +19,7 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
   const [emailCopied, setEmailCopied] = useState(false);
   const copyTimerRef = useRef<number>(0);
 
-  // Scroll-parting cover progress (0 -> 1)
-  const [coverProgress, setCoverProgress] = useState(0);
+  // Scroll-parting cover track ref (progress driven via CSS --cp to avoid scroll re-renders)
   const coverTrackRef = useRef<HTMLElement | null>(null);
 
   // Sync document data-room attribute
@@ -51,17 +50,25 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
 
     const mobileQuery = window.matchMedia("(max-width: 960px)");
     let raf = 0;
+    let lastCp = "";
     const update = () => {
-      if (mobileQuery.matches) {
-        setCoverProgress(0);
-        return;
-      }
       const el = coverTrackRef.current;
       if (!el) return;
+      if (mobileQuery.matches) {
+        if (lastCp !== "0") {
+          lastCp = "0";
+          el.style.setProperty("--cp", "0");
+        }
+        return;
+      }
       const rect = el.getBoundingClientRect();
       const totalScroll = Math.max(1, el.offsetHeight - window.innerHeight);
       const raw = Math.min(1, Math.max(0, -rect.top / totalScroll));
-      setCoverProgress(raw);
+      const next = raw.toFixed(4);
+      if (next !== lastCp) {
+        lastCp = next;
+        el.style.setProperty("--cp", next);
+      }
     };
 
     const onScroll = () => {
@@ -133,10 +140,6 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
   const activeProject =
     PROJECTS.find((proj) => proj.id === activeProjectId) ?? PROJECTS[0];
 
-  const leftShift = -coverProgress * 110;
-  const rightShift = coverProgress * 110;
-  const coverFade = Math.max(0.12, 1 - coverProgress * 0.88);
-
   return (
     <div data-room={room}>
       <div
@@ -198,13 +201,7 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
           >
             <div className="cover-sticky">
               <div className="cover-stage">
-                <div
-                  className="cover-type-wing"
-                  style={{
-                    transform: `translate3d(${leftShift}px, ${-coverProgress * 24}px, 0)`,
-                    opacity: coverFade,
-                  }}
-                >
+                <div className="cover-type-wing">
                   <p className="cover-kicker">
                     Software Engineer · Hyderabad, India
                   </p>
@@ -218,13 +215,7 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
                   </p>
                 </div>
 
-                <div
-                  className="cover-photo-wing"
-                  style={{
-                    transform: `translate3d(${rightShift}px, ${-coverProgress * 18}px, 0) scale(${1 + coverProgress * 0.04})`,
-                    opacity: coverFade,
-                  }}
-                >
+                <div className="cover-photo-wing">
                   <div className="cover-photo-composition">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -433,37 +424,39 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
                 </div>
 
                 <div className="stage-canvas">
-                  {activeProject.image ? (
-                    <a
-                      href={activeProject.primaryHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Open ${activeProject.title}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={activeProject.image}
-                        alt={`${activeProject.title} preview`}
-                      />
-                    </a>
-                  ) : (
-                    <div className="stage-poster-sheet">
-                      <blockquote className="stage-pullquote">
-                        “{activeProject.pullQuote}”
-                      </blockquote>
-                      <div className="stage-caption-top">
-                        <span className="work-stack">{activeProject.stack}</span>
-                        <a
-                          href={activeProject.primaryHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="ed-link ed-link-accent"
-                        >
-                          <span>{activeProject.primaryLabel}</span>
-                        </a>
+                  <div key={activeProject.id} className="stage-content">
+                    {activeProject.image ? (
+                      <a
+                        href={activeProject.primaryHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${activeProject.title}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={activeProject.image}
+                          alt={`${activeProject.title} preview`}
+                        />
+                      </a>
+                    ) : (
+                      <div className="stage-poster-sheet">
+                        <blockquote className="stage-pullquote">
+                          “{activeProject.pullQuote}”
+                        </blockquote>
+                        <div className="stage-caption-top">
+                          <span className="work-stack">{activeProject.stack}</span>
+                          <a
+                            href={activeProject.primaryHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ed-link ed-link-accent"
+                          >
+                            <span>{activeProject.primaryLabel}</span>
+                          </a>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 {activeProject.image && (
