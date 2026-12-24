@@ -2,16 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SpaceExperience } from "@/components/SpaceExperience";
-import { CREDENTIALS, PROJECTS, SITE_PROFILE } from "@/lib/site-data";
+import {
+  CREDENTIALS,
+  PROJECTS,
+  SITE_PROFILE,
+  type EditorialProject,
+} from "@/lib/site-data";
 
 type RoomMode = "work" | "space";
 
 export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
   const [room, setRoom] = useState<RoomMode>(initialRoom);
   const [veilActive, setVeilActive] = useState(false);
+  const [activeProjectId, setActiveProjectId] =
+    useState<EditorialProject["id"]>(PROJECTS[0].id);
+  const [emailCopied, setEmailCopied] = useState(false);
+  const copyTimerRef = useRef<number>(0);
 
-  // Scroll-parting cover progress (0 -> 1)
-  const [coverProgress, setCoverProgress] = useState(0);
+  // Scroll-parting cover track ref (progress driven via CSS --cp to avoid scroll re-renders)
   const coverTrackRef = useRef<HTMLElement | null>(null);
 
   // Sync document data-room attribute
@@ -32,7 +40,7 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  // Scroll-parting cover effect
+  // Scroll-parting cover effect (desktop/tablet sticky cover only)
   useEffect(() => {
     if (room !== "work") return;
     const prefersReduced =
@@ -40,14 +48,27 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) return;
 
+    const mobileQuery = window.matchMedia("(max-width: 960px)");
     let raf = 0;
+    let lastCp = "";
     const update = () => {
       const el = coverTrackRef.current;
       if (!el) return;
+      if (mobileQuery.matches) {
+        if (lastCp !== "0") {
+          lastCp = "0";
+          el.style.setProperty("--cp", "0");
+        }
+        return;
+      }
       const rect = el.getBoundingClientRect();
       const totalScroll = Math.max(1, el.offsetHeight - window.innerHeight);
       const raw = Math.min(1, Math.max(0, -rect.top / totalScroll));
-      setCoverProgress(raw);
+      const next = raw.toFixed(4);
+      if (next !== lastCp) {
+        lastCp = next;
+        el.style.setProperty("--cp", next);
+      }
     };
 
     const onScroll = () => {
@@ -80,6 +101,9 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
           /* ignore */
         }
         window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+        window.requestAnimationFrame(() => {
+          document.getElementById("main")?.focus({ preventScroll: true });
+        });
       };
 
       const docWithVt = document as Document & {
@@ -98,9 +122,23 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
     [room]
   );
 
-  const leftShift = -coverProgress * 110;
-  const rightShift = coverProgress * 110;
-  const coverFade = Math.max(0.12, 1 - coverProgress * 0.88);
+  const copyEmail = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(SITE_PROFILE.links.emailAddress);
+      setEmailCopied(true);
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setEmailCopied(false), 2000);
+    } catch {
+      /* ignore clipboard errors */
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => window.clearTimeout(copyTimerRef.current);
+  }, []);
+
+  const activeProject =
+    PROJECTS.find((proj) => proj.id === activeProjectId) ?? PROJECTS[0];
 
   return (
     <div data-room={room}>
@@ -163,13 +201,7 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
           >
             <div className="cover-sticky">
               <div className="cover-stage">
-                <div
-                  className="cover-type-wing"
-                  style={{
-                    transform: `translate3d(${leftShift}px, ${-coverProgress * 24}px, 0)`,
-                    opacity: coverFade,
-                  }}
-                >
+                <div className="cover-type-wing">
                   <p className="cover-kicker">
                     Software Engineer · Hyderabad, India
                   </p>
@@ -183,13 +215,7 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
                   </p>
                 </div>
 
-                <div
-                  className="cover-photo-wing"
-                  style={{
-                    transform: `translate3d(${rightShift}px, ${-coverProgress * 18}px, 0) scale(${1 + coverProgress * 0.04})`,
-                    opacity: coverFade,
-                  }}
-                >
+                <div className="cover-photo-wing">
                   <div className="cover-photo-composition">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -319,51 +345,124 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
             </p>
 
             <div
-              className="works-index"
+              className="works-spread"
               data-reveal
               style={{ ["--i" as string]: 1 }}
             >
-              {PROJECTS.map((proj) => (
-                <article key={proj.id} className="work-row">
-                  <span className="work-num">{proj.numeral}.</span>
-                  <div className="work-main">
-                    <div className="work-title-bar">
-                      <h3 className="work-title">
-                        <a
-                          href={proj.primaryHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {proj.title}
-                        </a>
-                      </h3>
-                      <div className="editorial-links">
-                        <a
-                          href={proj.primaryHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="ed-link ed-link-accent"
-                        >
-                          <span>{proj.primaryLabel}</span>
-                        </a>
-                        {proj.secondaryHref && proj.secondaryLabel && (
+              <div className="works-index">
+                {PROJECTS.map((proj) => {
+                  const isActive = proj.id === activeProject.id;
+                  return (
+                    <article
+                      key={proj.id}
+                      className={`work-row${isActive ? " is-active" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="work-num"
+                        onClick={() => setActiveProjectId(proj.id)}
+                        aria-label={`Preview ${proj.title}`}
+                        aria-pressed={isActive}
+                      >
+                        {proj.numeral}.
+                      </button>
+                      <div className="work-main">
+                        <div className="work-title-bar">
+                          <h3 className="work-title">
+                            <a
+                              href={proj.primaryHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onMouseEnter={() => setActiveProjectId(proj.id)}
+                              onFocus={() => setActiveProjectId(proj.id)}
+                            >
+                              {proj.title}
+                            </a>
+                          </h3>
+                          <div className="editorial-links">
+                            <a
+                              href={proj.primaryHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ed-link ed-link-accent"
+                              onMouseEnter={() => setActiveProjectId(proj.id)}
+                              onFocus={() => setActiveProjectId(proj.id)}
+                            >
+                              <span>{proj.primaryLabel}</span>
+                            </a>
+                            {proj.secondaryHref && proj.secondaryLabel && (
+                              <a
+                                href={proj.secondaryHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ed-link"
+                                onMouseEnter={() => setActiveProjectId(proj.id)}
+                                onFocus={() => setActiveProjectId(proj.id)}
+                              >
+                                <span>{proj.secondaryLabel}</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+
+                        <p className="work-desc">{proj.line}</p>
+                        <p className="work-stack">{proj.stack}</p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <aside className="works-stage" aria-label="Selected project preview">
+                <div className="stage-caption-top">
+                  <span>
+                    {activeProject.numeral}. {activeProject.title}
+                  </span>
+                  <span style={{ color: "var(--ink-muted)" }}>
+                    {activeProject.year}
+                  </span>
+                </div>
+
+                <div className="stage-canvas">
+                  <div key={activeProject.id} className="stage-content">
+                    {activeProject.image ? (
+                      <a
+                        href={activeProject.primaryHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${activeProject.title}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={activeProject.image}
+                          alt={`${activeProject.title} preview`}
+                        />
+                      </a>
+                    ) : (
+                      <div className="stage-poster-sheet">
+                        <blockquote className="stage-pullquote">
+                          “{activeProject.pullQuote}”
+                        </blockquote>
+                        <div className="stage-caption-top">
+                          <span className="work-stack">{activeProject.stack}</span>
                           <a
-                            href={proj.secondaryHref}
+                            href={activeProject.primaryHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="ed-link"
+                            className="ed-link ed-link-accent"
                           >
-                            <span>{proj.secondaryLabel}</span>
+                            <span>{activeProject.primaryLabel}</span>
                           </a>
-                        )}
+                        </div>
                       </div>
-                    </div>
-
-                    <p className="work-desc">{proj.line}</p>
-                    <p className="work-stack">{proj.stack}</p>
+                    )}
                   </div>
-                </article>
-              ))}
+                </div>
+
+                {activeProject.image && (
+                  <p className="work-stack">{activeProject.pullQuote}</p>
+                )}
+              </aside>
             </div>
           </section>
 
@@ -381,10 +480,18 @@ export function SiteExperience({ initialRoom }: { initialRoom: RoomMode }) {
               drop me a line.
             </h2>
 
-            <div data-reveal style={{ ["--i" as string]: 2 }}>
+            <div className="hello-email-row" data-reveal style={{ ["--i" as string]: 2 }}>
               <a href={SITE_PROFILE.links.email} className="hello-email">
                 {SITE_PROFILE.links.emailAddress}
               </a>
+              <button
+                type="button"
+                className="copy-pill"
+                onClick={copyEmail}
+                aria-live="polite"
+              >
+                {emailCopied ? "Copied" : "Copy"}
+              </button>
             </div>
 
             <div

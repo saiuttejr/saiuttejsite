@@ -45,22 +45,6 @@ export function MotionRuntime() {
     const revealElement = (el: HTMLElement) => {
       if (el.classList.contains("is-in")) return;
       el.classList.add("is-in");
-      if (prefersReduced) return;
-      const idx = Number(el.style.getPropertyValue("--i") || 0);
-      if (typeof el.animate === "function") {
-        el.animate(
-          [
-            { opacity: 0.01, transform: "translateY(18px)" },
-            { opacity: 1, transform: "translateY(0px)" },
-          ],
-          {
-            duration: 580,
-            delay: idx * 65,
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-            fill: "forwards",
-          }
-        );
-      }
     };
 
     const observer =

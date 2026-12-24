@@ -15,7 +15,7 @@ interface Mark {
   start: boolean;
 }
 
-const INTERACTIVE = "a, button, [role='button'], .space-hit";
+const INTERACTIVE = "a, button:not(.space-tile--btn), [role='button'], .space-hit";
 
 const FOLLOW = 0.26; // share of the gap to the pointer closed per frame at 60 fps
 const FOLLOW_CALM = 0.55; // reduced motion: a short ease instead of none

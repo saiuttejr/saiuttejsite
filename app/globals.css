@@ -171,6 +171,10 @@
     outline: 2px solid var(--accent);
     outline-offset: 4px;
   }
+
+  main:focus {
+    outline: none;
+  }
 }
 
 @layer components {
@@ -356,6 +360,12 @@
     flex-direction: column;
     gap: 1.5rem;
     will-change: transform, opacity;
+    transform: translate3d(
+      calc(var(--cp, 0) * -110px),
+      calc(var(--cp, 0) * -24px),
+      0
+    );
+    opacity: max(0.12, calc(1 - var(--cp, 0) * 0.88));
   }
 
   .cover-kicker {
@@ -395,6 +405,13 @@
     align-items: center;
     justify-content: flex-end;
     will-change: transform, opacity;
+    transform: translate3d(
+        calc(var(--cp, 0) * 110px),
+        calc(var(--cp, 0) * -18px),
+        0
+      )
+      scale(calc(1 + var(--cp, 0) * 0.04));
+    opacity: max(0.12, calc(1 - var(--cp, 0) * 0.88));
   }
 
   .cover-photo-composition {
@@ -549,7 +566,6 @@
     padding-block: clamp(1.35rem, 2.2vw, 1.95rem);
     border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
     transition: opacity 240ms var(--ease-out);
-    cursor: pointer;
   }
 
   .work-row:last-child {
@@ -557,6 +573,8 @@
   }
 
   .work-num {
+    align-self: start;
+    text-align: left;
     font-family: var(--font-serif);
     font-style: italic;
     font-size: 1.35rem;
@@ -638,6 +656,21 @@
     overflow: hidden;
   }
 
+  .stage-content {
+    animation: stage-enter 220ms var(--ease-out) both;
+  }
+
+  @keyframes stage-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   .stage-canvas iframe,
   .stage-canvas img {
     width: 100%;
@@ -667,21 +700,61 @@
 
   /* ---------- Beat 04: Say Hi ---------- */
 
+  .hello-email-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem 1.25rem;
+    margin-block: 1rem 1.75rem;
+  }
+
   .hello-email {
     display: inline-block;
     font-family: var(--font-display);
-    font-size: clamp(2rem, 5.2vw, 4.6rem);
+    font-size: clamp(1.25rem, 4.8vw, 4.6rem);
     font-weight: 740;
     letter-spacing: -0.035em;
     line-height: 1.05;
     color: var(--accent);
-    margin-block: 1rem 1.75rem;
-    word-break: break-word;
+    overflow-wrap: anywhere;
     transition: transform 240ms var(--ease-out);
   }
 
   .hello-email:hover {
     transform: translateX(6px);
+  }
+
+  .copy-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.42rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    transition:
+      border-color 200ms var(--ease-out),
+      color 200ms var(--ease-out),
+      background-color 200ms var(--ease-out);
+  }
+
+  .copy-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .copy-pill--space {
+    margin-top: 0.55rem;
+    padding: 0.32rem 0.72rem;
+    border-color: rgb(211 219 247 / 24%);
+    font-size: 0.8rem;
+    color: #b8c5ec;
+  }
+
+  .copy-pill--space:hover {
+    border-color: #ffffff;
+    color: #ffffff;
   }
 
   /* ---------- Space: one rooftop, golden hour to night ---------- */
@@ -1078,6 +1151,90 @@
     object-fit: cover;
   }
 
+  .space-tile--btn {
+    padding: 0;
+    border: 0;
+    cursor: zoom-in;
+    text-align: left;
+  }
+
+  .space-tile-arrow {
+    font-size: 0.9em;
+    opacity: 0.75;
+  }
+
+  .space-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(1rem, 4vw, 2.5rem);
+    background: rgb(8 10 20 / 84%);
+    backdrop-filter: blur(8px);
+    pointer-events: auto;
+  }
+
+  .space-lightbox-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    cursor: default;
+  }
+
+  .space-lightbox-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+    max-width: min(92vw, 960px);
+    max-height: 90svh;
+  }
+
+  .space-lightbox-inner img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 76svh;
+    border-radius: 16px;
+    object-fit: contain;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
+  }
+
+  .space-lightbox-caption {
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: #e6ecff;
+    text-align: center;
+    max-width: 58ch;
+  }
+
+  .space-lightbox-close {
+    align-self: flex-end;
+    padding: 0.42rem 0.95rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 14%);
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: background-color 200ms var(--ease-out);
+  }
+
+  .space-lightbox-close:hover {
+    background: rgb(255 255 255 / 24%);
+  }
+
   .space-tile::after {
     content: "";
     position: absolute;
@@ -1247,21 +1404,36 @@
 
   @media (max-width: 900px) {
     .space-hero {
-      --h: clamp(120px, 32vw, 200px);
-      height: 66svh;
-    }
-
-    .space-title {
-      top: calc(13svh + var(--h) * 1.14 + 1.25rem);
-    }
-
-    .space-title-word {
-      font-size: clamp(4.5rem, 21vw, 7.5rem);
+      --h: clamp(112px, 31vw, 200px);
+      height: auto;
+      min-height: 0;
+      padding-top: 5.5rem;
+      padding-bottom: 2.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.25rem;
     }
 
     .space-cards {
-      top: 13svh;
-      left: 50%;
+      position: relative;
+      top: auto;
+      left: auto;
+      transform: none;
+      order: 1;
+    }
+
+    .space-title {
+      position: relative;
+      top: auto;
+      left: auto;
+      width: 100%;
+      padding-inline: var(--pad);
+      order: 2;
+    }
+
+    .space-title-word {
+      font-size: clamp(4.25rem, 20vw, 7.5rem);
     }
 
     .space-wallblock {
@@ -1270,7 +1442,7 @@
 
     .space-wall {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-auto-rows: clamp(120px, 40vw, 220px);
+      grid-auto-rows: minmax(clamp(140px, 40vw, 220px), auto);
       grid-auto-flow: dense;
       gap: 10px;
     }
@@ -1280,7 +1452,8 @@
       grid-row: auto;
     }
 
-    .space-tile--portrait {
+    .space-tile--portrait,
+    .space-tile--standard {
       grid-row: span 2;
     }
 
@@ -1289,8 +1462,36 @@
       grid-column: span 2;
     }
 
+    .space-tile--info {
+      min-height: 150px;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .space-chess-piece {
+      font-size: 46px;
+    }
+
     .space-windows {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .space-windows li:last-child {
+      grid-column: span 2;
+    }
+
+    .space-window {
+      overflow-wrap: anywhere;
+    }
+
+    .space-clock {
+      bottom: 0.85rem;
+      left: 0.85rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      background: var(--space-pill-bg, rgb(26 14 22 / 62%));
+      color: var(--space-pill-ink, rgb(255 240 222 / 95%));
+      font-size: 0.95rem;
     }
   }
 
@@ -1321,19 +1522,63 @@
       grid-template-columns: 1fr;
     }
 
+    .cover-type-wing,
+    .cover-photo-wing {
+      transform: none;
+      opacity: 1;
+      will-change: auto;
+    }
+
     .cover-photo-wing {
       justify-content: flex-start;
     }
 
     .cover-photo-inset {
       left: auto;
-      right: -4%;
+      right: 0.5rem;
+      bottom: -5%;
       width: 48%;
+    }
+
+    .editorial-beat {
+      min-height: auto;
+      padding-block: clamp(3.5rem, 8vw, 5.5rem);
     }
 
     .works-stage {
       position: relative;
       top: 0;
+    }
+
+    .stage-canvas,
+    .stage-canvas iframe,
+    .stage-canvas img,
+    .stage-poster-sheet {
+      min-height: 260px;
+      height: auto;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .work-row {
+      grid-template-columns: 2.1rem minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .masthead-bar {
+      padding: 0.95rem 1rem;
+    }
+
+    .masthead-sig {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.95rem;
+    }
+
+    .mode-btn {
+      padding: 0.42rem 0.82rem;
+      font-size: 0.8125rem;
     }
   }
 }

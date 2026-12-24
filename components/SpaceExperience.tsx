@@ -3,14 +3,16 @@
 /* The photos are pre-sized static files, and the rest of the site uses plain <img> too. */
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { syncThemeColor } from "@/components/MotionRuntime";
 import { SpaceCursor } from "@/components/SpaceCursor";
 import { SpaceWindowArt } from "@/components/SpaceLinkWindows";
+import { SITE_PROFILE } from "@/lib/site-data";
 import {
   SPACE_HERO_CARDS,
   SPACE_TILES,
   SPACE_WINDOWS,
+  type SpacePhoto,
   type SpaceTile,
 } from "@/lib/space-data";
 import { createSpaceScene } from "@/lib/space-scene";
@@ -34,12 +36,21 @@ function tilePlacement(tile: SpaceTile): CSSProperties {
   return { "--c": tile.col, "--r": tile.row } as CSSProperties;
 }
 
-function TileView({ tile }: { tile: SpaceTile }) {
+function TileView({
+  tile,
+  onOpenPhoto,
+}: {
+  tile: SpaceTile;
+  onOpenPhoto: (photo: SpacePhoto) => void;
+}) {
   if (tile.kind === "photo") {
     return (
-      <figure
-        className={`space-tile space-tile--${tile.shape}`}
+      <button
+        type="button"
+        className={`space-tile space-tile--${tile.shape} space-tile--btn`}
         style={tilePlacement(tile)}
+        onClick={() => onOpenPhoto(tile.photo)}
+        aria-label={`View photo: ${tile.photo.alt}`}
         data-lamp=""
       >
         <img
@@ -51,14 +62,22 @@ function TileView({ tile }: { tile: SpaceTile }) {
           decoding="async"
           style={{ objectPosition: tile.position }}
         />
-      </figure>
+      </button>
     );
   }
 
   if (tile.kind === "covers") {
-    return (
-      <div className="space-tile space-tile--info" style={tilePlacement(tile)} data-lamp="">
-        <h2 className="space-tile-title">{tile.title}</h2>
+    const content = (
+      <>
+        <h2 className="space-tile-title">
+          {tile.title}
+          {tile.href && (
+            <span className="space-tile-arrow" aria-hidden="true">
+              {" "}
+              ↗
+            </span>
+          )}
+        </h2>
         <div className="space-covers">
           {tile.covers.map((cover) => (
             <img
@@ -72,6 +91,27 @@ function TileView({ tile }: { tile: SpaceTile }) {
             />
           ))}
         </div>
+      </>
+    );
+
+    if (tile.href) {
+      return (
+        <a
+          className="space-tile space-tile--info"
+          style={tilePlacement(tile)}
+          href={tile.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-lamp=""
+        >
+          {content}
+        </a>
+      );
+    }
+
+    return (
+      <div className="space-tile space-tile--info" style={tilePlacement(tile)} data-lamp="">
+        {content}
       </div>
     );
   }
@@ -119,6 +159,50 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
   const wallRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const clockRef = useRef<HTMLDivElement>(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState<SpacePhoto | null>(null);
+  const [emailCopied, setEmailCopied] = useState(false);
+  const copyTimerRef = useRef<number>(0);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+
+  const openPhoto = useCallback((photo: SpacePhoto) => {
+    lastTriggerRef.current = document.activeElement as HTMLElement | null;
+    setLightboxPhoto(photo);
+  }, []);
+
+  const closePhoto = useCallback(() => {
+    setLightboxPhoto(null);
+    const trigger = lastTriggerRef.current;
+    lastTriggerRef.current = null;
+    if (trigger) {
+      window.requestAnimationFrame(() => trigger.focus());
+    }
+  }, []);
+
+  const copyEmail = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(SITE_PROFILE.links.emailAddress);
+      setEmailCopied(true);
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setEmailCopied(false), 2000);
+    } catch {
+      /* ignore clipboard errors */
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => window.clearTimeout(copyTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!lightboxPhoto) return;
+    closeBtnRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closePhoto();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxPhoto, closePhoto]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -153,6 +237,9 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
     let lampY = window.innerHeight * 0.45;
     let lastClock = "";
     let lastTheme = "";
+    let lastPillBg = "";
+    let lastPillInk = "";
+    let lastNight: boolean | null = null;
     let themeMeta: HTMLMetaElement | null = null;
 
     const scene = createSpaceScene({
@@ -198,10 +285,23 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
 
     function applyChrome(t: number, palette: Palette) {
       const night = t > NIGHT_PILL_AT;
-      bar.style.setProperty("--space-pill-bg", rgba(palette.pillBg));
-      bar.style.setProperty("--space-pill-ink", rgb(palette.pillInk));
-      bar.style.setProperty("--space-tog", night ? "#6ba3ff" : "#e03516");
-      bar.style.setProperty("--space-tog-ink", night ? "#090c14" : "#ffffff");
+      const pillBg = rgba(palette.pillBg);
+      const pillInk = rgb(palette.pillInk);
+      if (pillBg !== lastPillBg) {
+        bar.style.setProperty("--space-pill-bg", pillBg);
+        clockEl.style.setProperty("--space-pill-bg", pillBg);
+        lastPillBg = pillBg;
+      }
+      if (pillInk !== lastPillInk) {
+        bar.style.setProperty("--space-pill-ink", pillInk);
+        clockEl.style.setProperty("--space-pill-ink", pillInk);
+        lastPillInk = pillInk;
+      }
+      if (night !== lastNight) {
+        bar.style.setProperty("--space-tog", night ? "#6ba3ff" : "#e03516");
+        bar.style.setProperty("--space-tog-ink", night ? "#090c14" : "#ffffff");
+        lastNight = night;
+      }
       const lamp = lampAt(t);
       dark = lamp.dark;
       /* coarse steps: the wall is only restyled when the light visibly changes */
@@ -261,6 +361,14 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
       if (!lampRaf) lampRaf = window.requestAnimationFrame(() => placeLamp(window.scrollY, window.innerHeight));
     };
 
+    const onTouchLamp = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!touch) return;
+      lampX = touch.clientX;
+      lampY = touch.clientY;
+      if (!lampRaf) lampRaf = window.requestAnimationFrame(() => placeLamp(window.scrollY, window.innerHeight));
+    };
+
     const onResize = () => {
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
@@ -277,6 +385,8 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
 
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("touchstart", onTouchLamp, { passive: true });
+    window.addEventListener("touchmove", onTouchLamp, { passive: true });
     window.addEventListener("resize", onResize);
     motion.addEventListener("change", onMotionChange);
     const layoutWatch = new ResizeObserver(() => {
@@ -298,11 +408,15 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
       window.clearTimeout(resizeTimer);
       window.removeEventListener("scroll", kick);
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("touchstart", onTouchLamp);
+      window.removeEventListener("touchmove", onTouchLamp);
       window.removeEventListener("resize", onResize);
       motion.removeEventListener("change", onMotionChange);
       layoutWatch.disconnect();
       scene.destroy();
       for (const name of BAR_VARS) bar.style.removeProperty(name);
+      clockEl.style.removeProperty("--space-pill-bg");
+      clockEl.style.removeProperty("--space-pill-ink");
       host.style.removeProperty("--space-ground");
       html.style.removeProperty("background-color");
       syncThemeColor(html.dataset.room);
@@ -349,7 +463,7 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
         <section className="space-wallblock" aria-label="Photos, films, books and chess">
           <div ref={wallRef} className="space-wall">
             {SPACE_TILES.map((tile) => (
-              <TileView key={tile.id} tile={tile} />
+              <TileView key={tile.id} tile={tile} onOpenPhoto={openPhoto} />
             ))}
           </div>
         </section>
@@ -370,6 +484,16 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
                       {win.external && <span aria-hidden="true"> ↗</span>}
                     </span>
                   </a>
+                  {win.id === "email" && (
+                    <button
+                      type="button"
+                      className="copy-pill copy-pill--space"
+                      onClick={copyEmail}
+                      aria-live="polite"
+                    >
+                      {emailCopied ? "Copied" : "Copy email"}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -379,6 +503,38 @@ export function SpaceExperience({ onBackToWork }: { onBackToWork: () => void }) 
           </div>
         </footer>
       </main>
+
+      {lightboxPhoto && (
+        <dialog
+          open
+          className="space-lightbox"
+          aria-label={lightboxPhoto.alt}
+        >
+          <button
+            type="button"
+            className="space-lightbox-backdrop"
+            onClick={closePhoto}
+            aria-label="Close photo"
+          />
+          <div className="space-lightbox-inner">
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className="space-lightbox-close"
+              onClick={closePhoto}
+            >
+              Close
+            </button>
+            <img
+              src={lightboxPhoto.src}
+              width={lightboxPhoto.width}
+              height={lightboxPhoto.height}
+              alt={lightboxPhoto.alt}
+            />
+            <p className="space-lightbox-caption">{lightboxPhoto.alt}</p>
+          </div>
+        </dialog>
+      )}
 
       <svg
         ref={foreRef}
