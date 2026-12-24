@@ -63,6 +63,7 @@ export interface SpacePhotoTile extends SpaceTileBase {
 export interface SpaceCoversTile extends SpaceTileBase {
   kind: "covers";
   title: string;
+  href?: string;
   covers: readonly SpacePhoto[];
 }
 
@@ -137,6 +138,7 @@ export const SPACE_TILES: readonly SpaceTile[] = [
     col: "1 / 4",
     row: "5 / 7",
     title: "Watching",
+    href: SITE_PROFILE.links.myanimelist,
     covers: [
       cover("monster", 240, 330, "Monster"),
       cover("byousoku", 240, 340, "5 Centimeters per Second"),
@@ -149,6 +151,7 @@ export const SPACE_TILES: readonly SpaceTile[] = [
     col: "1 / 4",
     row: "7 / 9",
     title: "Reading",
+    href: SITE_PROFILE.links.goodreads,
     covers: [
       cover("whitenights", 240, 348, "White Nights"),
       cover("ackroyd", 226, 360, "The Murder of Roger Ackroyd"),
